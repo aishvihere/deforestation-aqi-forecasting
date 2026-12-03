@@ -6,7 +6,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 import train
-from src import air_quality, config, data_loader, ui
+from src import air_quality, config, data_loader, story, ui
 
 st.set_page_config(page_title="Forest & Air Forecasts", page_icon="🌳", layout="wide")
 
@@ -44,33 +44,35 @@ def next_day_model(name):
     return air_quality.train_next_day(load_daily(), name)
 
 
-def overview(results):
-    summary = results["summary"]
-    day = summary["aqi"]["horizons"][0]
-    tree, carbon = summary["tree_loss"], summary["carbon"]
-    ui.hero("India · environmental forecasting", "Forests lost, air breathed",
-            "State-wise tree cover loss and forest carbon emissions (2001 to 2023), and Delhi's "
-            "air quality up to seven days ahead. Every model is tested against simple baselines "
-            "on data it never saw.")
-    ui.cards([
-        ("Next-day AQI error (RMSE)", day["rmse"], 1, "", "",
-         f"{day['vs_persistence_pct']:.1f}% lower than assuming tomorrow equals today"),
-        ("Tree cover loss error (MAE)", tree["mae"], 0, "", " ha",
-         f"Previous-year baseline: {tree['previous_year_mae']:,.0f} ha"),
-        ("Carbon emissions error (MAE)", carbon["mae"] / 1000, 0, "", "k Mg",
-         f"Previous-year baseline: {carbon['previous_year_mae'] / 1000:,.0f}k Mg CO2e"),
-        ("States and union territories", 36, 0, "", "", "23 years of annual satellite-derived data"),
-    ])
-    long = load_forest("tree_loss")
-    national = long.groupby("year", as_index=False)["value"].sum()
-    st.subheader("India's annual tree cover loss")
-    figure = go.Figure(go.Scatter(x=national["year"], y=national["value"], mode="lines+markers",
-                                  line=dict(color=ui.BLUE, width=2), marker=dict(size=8),
-                                  name="Tree cover loss",
-                                  hovertemplate="%{y:,.0f} ha<extra></extra>"))
-    ui.show(ui.style(figure, y_title="hectares"))
-    st.caption("Sum of states at a 30% canopy threshold. Source: Global Forest Watch export used "
-               "in this project.")
+TOOLS = ["Tree cover loss", "Carbon", "Air quality", "What-if"]
+
+
+def forecasts(results):
+    st.session_state.setdefault("tool", TOOLS[0])
+    tool = st.segmented_control("Forecast", TOOLS, key="tool", label_visibility="collapsed") or TOOLS[0]
+    if tool == "Tree cover loss":
+        forest_page(results, "tree_loss", "Tree cover loss by state", "hectares",
+                    "One-year-ahead forecasts built from each state's recent history.")
+    elif tool == "Carbon":
+        forest_page(results, "carbon", "Forest carbon emissions by state", "Mg CO2e",
+                    "One-year-ahead forecasts of gross emissions from forests.")
+    elif tool == "Air quality":
+        aqi_page(results)
+    else:
+        what_if_page(results)
+
+
+def footer():
+    with st.container(key="footer"):
+        left, right = st.columns([1.2, 1], gap="large", vertical_alignment="center")
+        with left:
+            with st.container(key="footer_card"):
+                st.html('<h2>Check tomorrow<br>before it arrives.</h2>'
+                        '<p class="lead">Change today\'s readings and watch the forecast respond.</p>')
+                st.button("Try the what-if tool", key="footer_cta", on_click=story.go_to,
+                          args=("Forecasts", "What-if"))
+        with right:
+            ui.footer_words()
 
 
 def forest_page(results, key, title, unit, intro):
@@ -78,7 +80,7 @@ def forest_page(results, key, title, unit, intro):
     scores, test, forecast = (results[f"{key}_{p}"] for p in ("scores", "test", "forecast"))
     long = load_forest(key)
     chosen, year = summary["chosen"], summary["forecast_year"]
-    ui.hero("Annual forecasting", title, intro)
+    ui.banner(title, intro)
 
     change = summary["vs_previous_year_pct"]
     if change > 1:
@@ -112,6 +114,24 @@ def forest_page(results, key, title, unit, intro):
     figure.update_traces(hovertemplate="%{y:,.0f}")
     ui.show(ui.style(figure, y_title=unit))
 
+    latest = story.forests()
+    key2 = "tree" if key == "tree_loss" else "carbon"
+    check = latest["facts"][f"check_2024_{key2}"]
+    ahead = latest[f"outlook_{key2}"].set_index("state")
+    st.subheader("What is coming: the newest outlook")
+    if state in ahead.index:
+        row = ahead.loc[state]
+        later = latest["facts"][f"outlook_{key2}"]["forecast_year"]
+        ui.cards([(f"{later} outlook", float(row["forecast"]), 0, "", "", f"{unit} · {state}"),
+                  (f"{later - 1} actual", float(row["last_actual"]), 0, "", "", "from the 2025 data release"),
+                  ("Likely range, low", float(row["low"]), 0, "", "", "from past errors"),
+                  ("Likely range, high", float(row["high"]), 0, "", "", "from past errors")])
+    else:
+        ui.verdict("This area is not in the 2025 data release, so there is no newer outlook.", caution=True)
+    ui.verdict(f"Checked against 2024 figures published later, the forecast shown above missed by "
+               f"{check['model_mae']:,.0f} {unit} on average, against {check['previous_year_mae']:,.0f} for "
+               f"repeating 2023, across {check['states']} areas. That is one year of evidence.")
+
     st.subheader("How the methods compare")
     st.caption("Mean absolute error on 2019-2023. Lower is better. The highlighted method was "
                "chosen using 2015-2018 only.")
@@ -131,9 +151,9 @@ def aqi_page(results):
     aqi = results["summary"]["aqi"]
     horizons = aqi["horizons"]
     day = horizons[0]
-    ui.hero("Delhi · daily forecasting", "Tomorrow's air, estimated today",
-            "Each forecast uses only pollutant readings and AQI history available at the end of "
-            "the current day.")
+    ui.banner("Tomorrow's air, estimated today",
+            "Delhi forecasts that use only pollutant readings and AQI history available at the "
+              "end of the current day.")
     ui.cards([
         ("Next-day RMSE", day["rmse"], 1, "", "", day["chosen"]),
         ("Same-as-today RMSE", day["persistence_rmse"], 1, "", "", "the baseline to beat"),
@@ -191,7 +211,7 @@ def what_if_page(results):
     daily = load_daily()
     model, columns, delta, latest = next_day_model(day["chosen"])
     today = latest.index[0]
-    ui.hero("Try it", "What if today's readings were different?",
+    ui.banner("What if today's readings were different?",
             f"Starts from the readings of {today:%d %b %Y}. Change them and see the next-day forecast.")
     controls = {"AQI": ("Today's AQI", 600.0), "PM2.5": ("PM2.5", 500.0), "PM10": ("PM10", 600.0),
                 "NO2": ("NO2", 200.0), "CO": ("CO", 10.0), "O3": ("O3", 200.0)}
@@ -215,7 +235,7 @@ def what_if_page(results):
 
 def method_page(results):
     aqi = results["summary"]["aqi"]
-    ui.hero("Method", "How these numbers were produced",
+    ui.banner("How these numbers were produced",
             "Time order is respected everywhere, and every model is compared with a simple baseline.")
     st.markdown(f"""
 **Annual models (tree cover loss, carbon emissions)**
@@ -240,20 +260,24 @@ def main():
     ui.load_assets()
     results = load_results()
     pages = {
-        "Overview": overview,
-        "Tree cover loss": lambda r: forest_page(
-            r, "tree_loss", "Tree cover loss by state", "hectares",
-            "One-year-ahead forecasts built from each state's recent history."),
-        "Carbon emissions": lambda r: forest_page(
-            r, "carbon", "Forest carbon emissions by state", "Mg CO2e",
-            "One-year-ahead forecasts of gross emissions from forests."),
-        "Air quality forecast": aqi_page,
-        "What-if": what_if_page,
-        "Method and limits": method_page,
+        "Home": lambda r: story.home(r, load_daily()),
+        "Forests": lambda r: story.forest_story(r, load_daily()),
+        "Delhi air": lambda r: story.air_story(r, load_daily()),
+        "Forecasts": forecasts,
+        "Method": method_page,
     }
-    st.sidebar.title("🌳 Forest & Air")
-    choice = st.sidebar.radio("Section", list(pages))
-    pages[choice](results)
+    st.session_state.setdefault("page", "Home")
+    with st.container(key="nav"):
+        name, links, action = st.columns([1.1, 3.4, 1.15], vertical_alignment="center")
+        with name:
+            ui.brand()
+        with links:
+            st.radio("Section", list(pages), key="page", horizontal=True, label_visibility="collapsed")
+        with action:
+            st.button("See what's coming", key="nav_cta", on_click=story.go_to, args=("Forecasts",),
+                      width="stretch")
+    pages[st.session_state.page](results)
+    footer()
 
 
 main()

@@ -1,0 +1,47 @@
+{
+  "extent_2000_ha": 32620760.0,
+  "removals_mg_per_year": 133414791.0,
+  "emissions_mg_per_year": 54587117.0,
+  "outlook_tree": {
+    "chosen": "Blend (70% last year, 30% 3-year mean)",
+    "best_baseline": "Previous year",
+    "mae": 672.4034285714285,
+    "previous_year_mae": 660.6971428571428,
+    "best_baseline_mae": 660.6971428571428,
+    "vs_previous_year_pct": -1.771808133400222,
+    "vs_best_baseline_pct": -1.771808133400222,
+    "forecast_year": 2026,
+    "first_year": 2001,
+    "last_year": 2025,
+    "states": 35
+  },
+  "check_2024_tree": {
+    "states": 34,
+    "model_mae": 543.3205882352942,
+    "previous_year_mae": 657.7941176470588,
+    "inside_range": 0.7647058823529411,
+    "forecast_total": 128123.9,
+    "actual_total": 120956.0
+  },
+  "outlook_carbon": {
+    "chosen": "Blend (70% last year, 30% 3-year mean)",
+    "best_baseline": "Previous year",
+    "mae": 394585.6891428571,
+    "previous_year_mae": 390999.2571428571,
+    "best_baseline_mae": 390999.2571428571,
+    "vs_previous_year_pct": -0.9172477784758598,
+    "vs_best_baseline_pct": -0.9172477784758598,
+    "forecast_year": 2026,
+    "first_year": 2001,
+    "last_year": 2025,
+    "states": 35
+  },
+  "check_2024_carbon": {
+    "states": 34,
+    "model_mae": 288323.8323529412,
+    "previous_year_mae": 368086.85294117645,
+    "inside_range": 0.7647058823529411,
+    "forecast_total": 72751945.49999999,
+    "actual_total": 71137694.0
+  }
+}

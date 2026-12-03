@@ -41,11 +41,23 @@ The 80% forecast range covered 88% of test days at one day ahead, and 72-81% at 
 
 | Section | What it shows |
 |---|---|
-| Overview | Headline errors and India's annual tree cover loss |
-| Tree cover loss / Carbon emissions | State-wise history, next-year forecast with a likely range, method comparison, CSV download |
-| Air quality forecast | Seven-day outlook, forecast against actual values, error by distance |
-| What-if | Change today's pollutant readings and see the next-day forecast react |
-| Method and limits | How the numbers were produced and where they fall short |
+| Home | The problem, how it was solved, why it matters to a citizen, and what is coming |
+| Forests | Tree cover and carbon lost 2001-2025, drivers, worst-hit states and the 2026 outlook |
+| Delhi air | What counts as bad air, the worst months and their causes, and 2025-2026 trends |
+| Forecasts | Tree cover loss, carbon, air quality and a what-if tool |
+| Method | How the numbers were produced and where they fall short |
+
+Figures about recent events are quoted from published sources, listed at the bottom of each story page
+(checked December 2026).
+
+### A later check on the forecasts
+
+The 2024 forest figures were published in a newer data release after the 2024 forecasts were built from
+data up to 2023. Across 34 areas, the tree-loss forecast missed by 543 ha on average against 658 ha for
+repeating 2023, and the carbon forecast by 288k Mg CO2e against 368k. This is a single year; across
+2019-2023 neither beat the previous-year baseline.
+
+`build_facts.py` rebuilds the files in `data/context/` after `download_external.py` has run.
 
 ## Run it
 
@@ -102,7 +114,9 @@ To reproduce it (downloads about 146 MB into `data/external/`):
 | `src/forest.py` | Lag features, baselines and models for annual data |
 | `src/air_quality.py` | Multi-day AQI forecasting |
 | `src/external.py` | Turns outside datasets into state-year features |
-| `src/metrics.py`, `src/config.py`, `src/ui.py` | Metrics, settings, interface helpers |
+| `src/metrics.py`, `src/config.py`, `src/ui.py`, `src/art.py` | Metrics, settings, interface helpers and SVG artwork |
+| `src/story.py`, `src/facts.py` | Story pages and their sourced figures |
+| `build_facts.py` | Rebuilds `data/context/` from the 2025 forest release |
 | `assets/` | Custom CSS and JavaScript |
 | `tests/` | Data and leakage checks |
 | `data/raw/` | Input data |
