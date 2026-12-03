@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.claude/
+data/external/
+data/processed/
+.streamlit/secrets.toml
