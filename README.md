@@ -3,6 +3,8 @@
 Forecasting tree cover loss and forest carbon emissions for 36 Indian states and union territories, and
 Delhi's air quality one to seven days ahead, with an interactive Streamlit dashboard.
 
+**[Live demo](https://forecastcoverair.streamlit.app/)**
+
 ## The problem
 
 - **Air quality:** can tomorrow's AQI be estimated from what is known at the end of today?
